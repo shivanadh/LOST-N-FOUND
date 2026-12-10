@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" rx="16" fill="#12141C"/>
+  <rect x="40" y="40" width="320" height="200" rx="12" fill="#1A1D27" stroke="#2D3343" stroke-width="1.5"/>
+  <rect x="140" y="92" width="122" height="96" rx="26" fill="#181A20" stroke="#525B6E" stroke-width="3"/>
+  <line x1="140" y1="128" x2="262" y2="128" stroke="#3B4254" stroke-width="2"/>
+  <circle cx="201" cy="146" r="4" fill="#22C55E"/>
+  <path d="M165 162 L187 170" stroke="#71717A" stroke-width="2" stroke-linecap="round"/>
+  <text x="200" y="268" text-anchor="middle" fill="#9CA3AF" font-family="sans-serif" font-size="13">Found Black Wireless Case (Library Desk)</text>
+</svg>

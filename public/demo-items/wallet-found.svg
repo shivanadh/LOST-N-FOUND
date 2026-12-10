@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" rx="16" fill="#12141C"/>
+  <rect x="108" y="88" width="184" height="120" rx="12" fill="#633F24" stroke="#966335" stroke-width="3"/>
+  <rect x="118" y="98" width="164" height="100" rx="6" stroke="#B4845C" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <path d="M108 102 L124 88" stroke="#FBBF24" stroke-width="4" stroke-linecap="round"/>
+  <text x="200" y="268" text-anchor="middle" fill="#9CA3AF" font-family="sans-serif" font-size="13">Found Leather Wallet (Student Union)</text>
+</svg>

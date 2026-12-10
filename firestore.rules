@@ -1,0 +1,125 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function validTimestamp(field) {
+      return field is string || field is timestamp;
+    }
+
+    // Users collection
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId)
+        && request.resource.data.role == 'student'
+        && request.resource.data.email is string;
+      allow update: if (isOwner(userId) && request.resource.data.role == resource.data.role)
+        || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Lost Reports
+    match /lostReports/{reportId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.itemName is string
+        && request.resource.data.itemName.size() >= 2
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10
+        && validTimestamp(request.resource.data.createdAt);
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    // Found Reports (public summary; private verification details live in subcollection)
+    match /foundReports/{reportId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.itemName is string
+        && request.resource.data.itemName.size() >= 2
+        && !('privateVerificationDetails' in request.resource.data)
+        && validTimestamp(request.resource.data.createdAt);
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+
+      // Strictly protected private verification evidence
+      match /privateEvidence/{docId} {
+        allow read: if isOwner(get(/databases/$(database)/documents/foundReports/$(reportId)).data.userId) || isAdmin();
+        allow write: if isOwner(get(/databases/$(database)/documents/foundReports/$(reportId)).data.userId) || isAdmin();
+      }
+    }
+
+    // Matches
+    match /matches/{matchId} {
+      allow read: if isAuthenticated() && (
+        resource.data.lostUserId == request.auth.uid ||
+        resource.data.foundUserId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Investigations
+    match /investigations/{investigationId} {
+      allow read: if isAuthenticated() && (
+        resource.data.participantIds.hasAny([request.auth.uid]) ||
+        isAdmin()
+      );
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Verification Sessions
+    match /verificationSessions/{sessionId} {
+      allow read: if isAuthenticated() && (
+        resource.data.claimantUserId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isAdmin();
+      allow update: if (isOwner(resource.data.claimantUserId) &&
+        request.resource.data.status == 'SUBMITTED' &&
+        resource.data.status == 'PENDING') || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Notifications
+    match /notifications/{notificationId} {
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+      allow update: if isOwner(resource.data.userId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'updatedAt']);
+      allow create, delete: if isAdmin();
+    }
+
+    // Recovery Records
+    match /recoveryRecords/{recordId} {
+      allow read: if isAuthenticated() && (
+        resource.data.claimantUserId == request.auth.uid ||
+        resource.data.finderUserId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Audit Logs (Immutable to regular users)
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+  }
+}
