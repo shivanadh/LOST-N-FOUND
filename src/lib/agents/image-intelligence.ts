@@ -87,6 +87,9 @@ export async function runImageIntelligenceAgent(input: ImageAgentInput): Promise
   const firstImage = input.imageUrls[0];
   const resolvedDataUrl = isGeminiAvailable() ? await resolveImageDataUrlForGemini(firstImage) : undefined;
 
+  let geminiRetries: number | undefined;
+  let geminiError: string | undefined;
+
   if (isGeminiAvailable() && resolvedDataUrl) {
     const prompt = `You are the Image Intelligence Agent in a campus Lost & Found AI investigation platform.
 Analyze the attached photograph alongside the item title "${input.itemName}" and category "${input.category}".
@@ -107,11 +110,14 @@ Return strict JSON with keys:
     const geminiRes = await callGeminiJson<Omit<ImageIntelligenceOutput, "mode">>(prompt, {
       imageDataUrl: resolvedDataUrl,
     });
+    geminiRetries = geminiRes.retries;
+    geminiError = geminiRes.error;
 
     if (geminiRes.usedGemini && geminiRes.data) {
       return {
         ...geminiRes.data,
         mode: "gemini",
+        retries: geminiRetries,
       };
     }
   }
@@ -151,6 +157,8 @@ Return strict JSON with keys:
     qualityIssues,
     summary: `Visual profile (${input.imageUrls.length > 0 ? `${input.imageUrls.length} image(s) indexed` : "text-assisted"}): ${uniqueColors.join(", ")} ${foundMaterial} ${shape}${brands.length ? ` (${brands.join(", ")})` : ""}.`,
     confidence: input.imageUrls.length > 0 ? 84 : 58,
+    retries: geminiRetries,
+    error: geminiError,
   };
 }
 

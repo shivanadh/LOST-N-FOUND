@@ -1,5 +1,9 @@
+import crypto from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { POST as loginPost } from "@/app/api/auth/login/route";
+import { POST as demoScenarioPost } from "@/app/api/demo/scenario/route";
 import { canTransitionStatus } from "@/lib/agents/recovery-coordinator";
+import { isHttpsRequest } from "@/lib/api-auth";
 import {
   checkRateLimit,
   hashPasswordAsync,
@@ -112,5 +116,53 @@ describe("Security, Sanitization & Validation", () => {
       if (prev === undefined) delete process.env.NEXT_PUBLIC_DEMO_MODE;
       else process.env.NEXT_PUBLIC_DEMO_MODE = prev;
     }
+  });
+
+  it("rejects expired session tokens", () => {
+    const expiredPayload = Buffer.from(
+      JSON.stringify({ userId: "u-1", email: "a@b.edu", name: "A", role: "student", exp: Date.now() - 10_000 }),
+      "utf8"
+    ).toString("base64url");
+    const sig = crypto.createHmac("sha256", "dev-local-session-key").update(expiredPayload).digest("base64url");
+    expect(verifySessionToken(`${expiredPayload}.${sig}`)).toBeNull();
+  });
+
+  it("rejects oversized (>3.5MB) base64 images and untrusted https URLs, while allowing trusted storage URLs", () => {
+    const oversizedB64 = "A".repeat(5_000_000);
+    expect(validateImageUploadDataUrl(`data:image/png;base64,${oversizedB64}`).valid).toBe(false);
+    expect(validateImageUploadDataUrl("https://evil.example.com/pixel.png").valid).toBe(false);
+    expect(validateImageUploadDataUrl("https://firebasestorage.googleapis.com/v0/b/demo/o/img.png").valid).toBe(true);
+    expect(validateImageUploadDataUrl("https://res.cloudinary.com/demo/image/upload/sample.jpg").valid).toBe(true);
+  });
+
+  it("sets Secure cookie flag only on HTTPS requests", () => {
+    expect(isHttpsRequest(new Request("https://lost-and-found.vercel.app/api/auth/login"))).toBe(true);
+    expect(isHttpsRequest(new Request("http://localhost:3000/api/auth/login"))).toBe(false);
+  });
+
+  it("blocks POST /api/demo/scenario when NEXT_PUBLIC_DEMO_MODE=false and rate-limits login", async () => {
+    const prev = process.env.NEXT_PUBLIC_DEMO_MODE;
+    process.env.NEXT_PUBLIC_DEMO_MODE = "false";
+    try {
+      const res = await demoScenarioPost(new Request("http://localhost:3000/api/demo/scenario", { method: "POST" }));
+      expect(res.status).toBe(403);
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_DEMO_MODE;
+      else process.env.NEXT_PUBLIC_DEMO_MODE = prev;
+    }
+
+    const uniqueIp = `192.0.2.${Math.floor(10 + Math.random() * 200)}`;
+    let lastStatus = 200;
+    for (let i = 0; i < 22; i++) {
+      const res = await loginPost(
+        new Request("http://localhost:3000/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-forwarded-for": uniqueIp },
+          body: JSON.stringify({ email: "nonexistent@university.edu", password: "wrongpassword" }),
+        })
+      );
+      lastStatus = res.status;
+    }
+    expect(lastStatus).toBe(429);
   });
 });

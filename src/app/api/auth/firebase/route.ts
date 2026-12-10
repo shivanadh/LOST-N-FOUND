@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/security";
+import { createSessionResponse } from "@/lib/api-auth";
 import { readDatabase, writeDatabase } from "@/lib/store";
 
 /**
@@ -56,24 +56,7 @@ export async function POST(req: Request) {
       writeDatabase(db);
     }
 
-    const token = signSessionToken(user);
-    const res = NextResponse.json({
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-        department: user.department,
-        studentId: user.studentId,
-      },
-    });
-    res.cookies.set(SESSION_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 7 * 24 * 60 * 60,
-    });
-    return res;
+    return createSessionResponse(user, 200, req);
   } catch {
     return NextResponse.json({ error: "Firebase token exchange failed" }, { status: 500 });
   }

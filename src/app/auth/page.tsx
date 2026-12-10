@@ -17,6 +17,7 @@ export default function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [department, setDepartment] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const firebaseReady = isFirebaseClientConfigured();
@@ -42,6 +43,7 @@ export default function AuthPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     setSubmitting(true);
     try {
       const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/signup";
@@ -58,7 +60,9 @@ export default function AuthPage() {
       toast(mode === "login" ? "Welcome back!" : "Account created!", "success");
       router.push(data.user?.role === "admin" ? "/admin" : "/dashboard");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Authentication error", "error");
+      const msg = err instanceof Error ? err.message : "Authentication error";
+      setFormError(msg);
+      toast(msg, "error");
     } finally {
       setSubmitting(false);
     }
@@ -124,6 +128,15 @@ export default function AuthPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {formError && (
+              <div
+                id="auth-form-error"
+                role="alert"
+                className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200"
+              >
+                {formError}
+              </div>
+            )}
             {mode === "signup" && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -164,10 +177,12 @@ export default function AuthPage() {
                 id="email"
                 type="email"
                 required
+                aria-invalid={Boolean(formError)}
+                aria-describedby={formError ? "auth-form-error" : undefined}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="aarav.sharma@university.edu"
-                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-orange-500 focus:outline-none"
+                className="w-full rounded-xl border border-white/10 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-orange-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
               />
             </div>
 

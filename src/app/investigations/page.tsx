@@ -4,16 +4,14 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Bot,
-  CheckCircle2,
-  Clock,
   Cpu,
   Search,
   ShieldAlert,
-  Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import { CampusMap } from "@/components/CampusMap";
+import { AgentPipelinePanel } from "@/components/investigations/AgentPipelinePanel";
+import { AgentTimelineList } from "@/components/investigations/AgentTimelineList";
 import { Badge, StatusBadge } from "@/components/ui/Badge";
 import type {
   Investigation,
@@ -33,7 +31,6 @@ export default function InvestigationsPage() {
   const [selectedInvId, setSelectedInvId] = useState<string | null>(null);
   const [smartQuery, setSmartQuery] = useState("");
   const [selectedZone, setSelectedZone] = useState<string | undefined>(undefined);
-  const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -245,70 +242,7 @@ export default function InvestigationsPage() {
               )}
 
               {/* Animated 7-Agent Pipeline & Recovery Progress */}
-              <div className="rounded-2xl border border-white/10 bg-[#0F1117] p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-white">7-Agent Pipeline &amp; Recovery Progress</h2>
-                  <StatusBadge status={activeInv.status} />
-                </div>
-
-                {/* 7-Agent Pipeline Strip */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-                  {[
-                    { id: "image_intelligence", label: "1. Image" },
-                    { id: "description_analysis", label: "2. Text NLP" },
-                    { id: "location_time", label: "3. Geo/Time" },
-                    { id: "match_detection", label: "4. Matcher" },
-                    { id: "ownership_verification", label: "5. Verify" },
-                    { id: "notification_agent", label: "6. Notify" },
-                    { id: "recovery_coordinator", label: "7. Recover" },
-                  ].map((step) => {
-                    const ev = [...activeInv.timeline].reverse().find((t) => t.agentId === step.id);
-                    const stateColor =
-                      ev?.status === "COMPLETED"
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                        : ev?.status === "RUNNING"
-                          ? "border-amber-500/40 bg-amber-500/10 text-amber-300 animate-pulse"
-                          : "border-white/10 bg-zinc-950/60 text-zinc-400";
-                    return (
-                      <div key={step.id} className={`rounded-xl border px-2.5 py-2 text-center text-[11px] font-medium ${stateColor}`}>
-                        <p className="truncate">{step.label}</p>
-                        <p className="text-[10px] opacity-80 mt-0.5">{ev?.status ?? "STANDBY"}</p>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Recovery State Machine Progress */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px] font-mono">
-                  {[
-                    "SUBMITTED",
-                    "ANALYSING",
-                    "VERIFICATION_PENDING",
-                    "ADMIN_REVIEW",
-                    "RECOVERY_SCHEDULED",
-                    "RECOVERED",
-                  ].map((st, idx, arr) => {
-                    const currentIdx = arr.indexOf(activeInv.status);
-                    const isDone = currentIdx >= idx || activeInv.status === "RECOVERED";
-                    return (
-                      <React.Fragment key={st}>
-                        <span
-                          className={`rounded-md px-2 py-0.5 ${
-                            activeInv.status === st
-                              ? "bg-orange-500 text-zinc-950 font-bold"
-                              : isDone
-                                ? "bg-emerald-500/20 text-emerald-300"
-                                : "bg-zinc-900 text-zinc-400"
-                          }`}
-                        >
-                          {st.replace(/_/g, " ")}
-                        </span>
-                        {idx < arr.length - 1 && <span className="text-zinc-600">→</span>}
-                      </React.Fragment>
-                    );
-                  })}
-                </div>
-              </div>
+              <AgentPipelinePanel investigation={activeInv} />
 
               {/* Side-by-Side Comparison */}
               <div className="rounded-2xl border border-white/10 bg-[#0F1117] p-5 space-y-5">
@@ -433,68 +367,7 @@ export default function InvestigationsPage() {
               </div>
 
               {/* 7-Agent Execution Timeline */}
-              <div className="rounded-2xl border border-white/10 bg-[#0F1117] p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-semibold text-white flex items-center gap-2">
-                    <Bot className="h-4 w-4 text-violet-400" />
-                    Multi-Agent Execution Timeline
-                  </h2>
-                  <span className="text-xs text-zinc-400">Auditable Agent Trace</span>
-                </div>
-
-                <div className="space-y-3">
-                  {activeInv.timeline.map((ev) => (
-                    <div
-                      key={ev.id}
-                      className="flex items-start gap-3 rounded-xl border border-white/10 bg-zinc-950/60 p-3.5"
-                    >
-                      <div className="mt-0.5">
-                        {ev.status === "COMPLETED" ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                        ) : (
-                          <Clock className="h-4 w-4 text-amber-400 animate-pulse" />
-                        )}
-                      </div>
-                      <div className="flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-white">{ev.agentName}</span>
-                          <div className="flex items-center gap-2">
-                            <Badge variant={ev.mode === "gemini" ? "violet" : "slate"}>
-                              <Sparkles className="h-2.5 w-2.5" />
-                              {ev.mode === "gemini" ? "Gemini AI" : "Deterministic Fallback"}
-                            </Badge>
-                            <span className="text-[11px] font-mono text-zinc-400">{ev.durationMs}ms</span>
-                          </div>
-                        </div>
-                        <p className="text-xs text-zinc-400 leading-relaxed">{ev.summary}</p>
-                        {(ev.retries || ev.error) && (
-                          <p className="text-[11px] text-amber-300">
-                            Retries: {ev.retries ?? 0} {ev.error ? `· Note: ${ev.error}` : ""}
-                          </p>
-                        )}
-                        {ev.structuredOutput && (
-                          <div className="pt-1">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedEventId((prev) => (prev === ev.id ? null : ev.id))
-                              }
-                              className="text-[11px] font-mono text-violet-400 hover:underline"
-                            >
-                              {expandedEventId === ev.id ? "Hide Structured Output" : "Inspect Structured JSON"}
-                            </button>
-                            {expandedEventId === ev.id && (
-                              <pre className="mt-2 max-h-40 overflow-auto rounded-lg border border-white/10 bg-black/50 p-2.5 text-[10px] font-mono text-zinc-300">
-                                {JSON.stringify(ev.structuredOutput, null, 2)}
-                              </pre>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <AgentTimelineList timeline={activeInv.timeline} />
             </>
           )}
         </div>

@@ -1,15 +1,21 @@
 import { NextResponse } from "next/server";
+import { createSessionResponse, getClientIp } from "@/lib/api-auth";
 import { getGoogleServicesStatus } from "@/lib/config";
 import { DEMO_ACCOUNTS } from "@/lib/constants";
-import { SESSION_COOKIE_NAME, signSessionToken, verifyPasswordAsync } from "@/lib/security";
+import { checkRateLimit, verifyPasswordAsync } from "@/lib/security";
 import { readDatabase } from "@/lib/store";
 import { loginSchema } from "@/lib/validation";
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const ipRl = checkRateLimit(`login-ip:${ip}`, 20, 60_000);
+    if (!ipRl.allowed) {
+      return NextResponse.json({ error: "Too many login attempts. Try again shortly." }, { status: 429 });
+    }
+
     const body = await req.json();
 
-    // Support one-click Demo Login ONLY when Demo Mode is enabled
     if (body?.demoRole && ["student", "finder", "admin"].includes(body.demoRole)) {
       if (!getGoogleServicesStatus().demoMode) {
         return NextResponse.json(
@@ -24,29 +30,17 @@ export async function POST(req: Request) {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
-      const token = signSessionToken(user);
-      const res = NextResponse.json({
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role,
-          department: user.department,
-          studentId: user.studentId,
-        },
-      });
-      res.cookies.set(SESSION_COOKIE_NAME, token, {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/",
-        maxAge: 7 * 24 * 60 * 60,
-      });
-      return res;
+      return createSessionResponse(user, 200, req);
     }
 
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid credentials" }, { status: 400 });
+    }
+
+    const emailRl = checkRateLimit(`login-email:${parsed.data.email.toLowerCase()}`, 10, 60_000);
+    if (!emailRl.allowed) {
+      return NextResponse.json({ error: "Too many login attempts for this account. Try again shortly." }, { status: 429 });
     }
 
     const db = readDatabase();
@@ -58,24 +52,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Account suspended by administrator" }, { status: 403 });
     }
 
-    const token = signSessionToken(user);
-    const res = NextResponse.json({
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-        department: user.department,
-        studentId: user.studentId,
-      },
-    });
-    res.cookies.set(SESSION_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 7 * 24 * 60 * 60,
-    });
-    return res;
+    return createSessionResponse(user, 200, req);
   } catch {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }

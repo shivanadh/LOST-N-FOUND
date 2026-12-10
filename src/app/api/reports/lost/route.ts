@@ -4,10 +4,13 @@ import { normalizeTokens } from "@/lib/agents/description-analysis";
 import { orchestrateReportSubmission } from "@/lib/agents/orchestrator";
 import { requireAuth } from "@/lib/api-auth";
 import { readDatabase, writeDatabase } from "@/lib/store";
-import { createLostReportSchema, validateImageUploadDataUrl } from "@/lib/validation";
+import { createLostReportSchema, validateImageList } from "@/lib/validation";
 import type { LostReport } from "@/types";
 
 export async function GET(req: Request) {
+  const auth = await requireAuth();
+  if ("error" in auth) return auth.error;
+
   const { searchParams } = new URL(req.url);
   const query = searchParams.get("q")?.trim();
   const mineOnly = searchParams.get("mine") === "true";
@@ -16,8 +19,6 @@ export async function GET(req: Request) {
   let reports = db.lostReports;
 
   if (mineOnly) {
-    const auth = await requireAuth();
-    if ("error" in auth) return auth.error;
     reports = reports.filter((r) => r.userId === auth.session.userId);
   }
 
@@ -46,11 +47,9 @@ export async function POST(req: Request) {
       );
     }
 
-    for (const img of parsed.data.imageUrls) {
-      const check = validateImageUploadDataUrl(img);
-      if (!check.valid) {
-        return NextResponse.json({ error: check.error }, { status: 400 });
-      }
+    const imgError = validateImageList(parsed.data.imageUrls);
+    if (imgError) {
+      return NextResponse.json({ error: imgError }, { status: 400 });
     }
 
     const db = readDatabase();

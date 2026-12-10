@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { MotionConfig } from "framer-motion";
 import type { GoogleServicesStatus, UserProfile } from "@/types";
 import { CheckCircle2, AlertTriangle, Info, X } from "lucide-react";
 
@@ -87,39 +88,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [toast]);
 
   return (
-    <AuthContext.Provider
-      value={{ user, loading, services, unreadCount, refreshAuth, refreshNotifications, logout, toast }}
-    >
-      {children}
-
-      {/* Accessible Live Toast Container */}
-      <div
-        aria-live="polite"
-        aria-atomic="true"
-        className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+    <MotionConfig reducedMotion="user">
+      <AuthContext.Provider
+        value={{ user, loading, services, unreadCount, refreshAuth, refreshNotifications, logout, toast }}
       >
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            role="status"
-            className="pointer-events-auto flex items-start gap-3 rounded-xl border border-white/10 bg-zinc-900/95 p-3.5 shadow-2xl backdrop-blur-md text-sm text-zinc-100"
-          >
-            {t.type === "success" && <CheckCircle2 className="h-4 w-4 text-emerald-400 mt-0.5 shrink-0" />}
-            {t.type === "error" && <AlertTriangle className="h-4 w-4 text-rose-400 mt-0.5 shrink-0" />}
-            {t.type === "info" && <Info className="h-4 w-4 text-orange-400 mt-0.5 shrink-0" />}
-            <span className="flex-1 leading-snug">{t.text}</span>
-            <button
-              type="button"
-              onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
-              aria-label="Dismiss notification"
-              className="text-zinc-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 rounded"
+        {children}
+
+        {/* Accessible Live Toast Container */}
+        <div
+          aria-live="polite"
+          aria-atomic="true"
+          className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+        >
+          {toasts.map((t) => (
+            <div
+              key={t.id}
+              role="status"
+              className="pointer-events-auto flex items-start gap-3 rounded-xl border border-white/10 bg-zinc-900/95 p-3.5 shadow-2xl backdrop-blur-md text-sm text-zinc-100"
             >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        ))}
-      </div>
-    </AuthContext.Provider>
+              {t.type === "success" && <CheckCircle2 className="h-4 w-4 text-emerald-400 mt-0.5 shrink-0" />}
+              {t.type === "error" && <AlertTriangle className="h-4 w-4 text-rose-400 mt-0.5 shrink-0" />}
+              {t.type === "info" && <Info className="h-4 w-4 text-orange-400 mt-0.5 shrink-0" />}
+              <span className="flex-1 leading-snug">{t.text}</span>
+              <button
+                type="button"
+                onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
+                aria-label="Dismiss notification"
+                className="text-zinc-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 rounded"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </AuthContext.Provider>
+    </MotionConfig>
   );
 }
 

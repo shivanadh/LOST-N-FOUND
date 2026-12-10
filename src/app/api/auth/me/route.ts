@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getRequestSession } from "@/lib/api-auth";
+import { getRequestSession, toPublicUserDto } from "@/lib/api-auth";
 import { readDatabase } from "@/lib/store";
 
 export async function GET() {
@@ -12,14 +12,5 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ user: null });
   }
-  return NextResponse.json({
-    user: {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      department: user.department,
-      studentId: user.studentId,
-    },
-  });
+  return NextResponse.json({ user: toPublicUserDto(user) });
 }

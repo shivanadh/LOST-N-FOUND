@@ -55,6 +55,9 @@ export async function runDescriptionAnalysisAgent(
   const combined = `${input.itemName} ${input.description} ${input.features.join(" ")}`;
   const normalizedTokens = normalizeTokens(combined);
 
+  let geminiRetries: number | undefined;
+  let geminiError: string | undefined;
+
   if (isGeminiAvailable()) {
     const prompt = `You are the Description Analysis Agent for a campus Lost & Found AI platform.
 Analyze this item report:
@@ -89,6 +92,8 @@ Return strict JSON:
       conflicts: string[];
       semanticSummary: string;
     }>(prompt);
+    geminiRetries = geminiRes.retries;
+    geminiError = geminiRes.error;
 
     if (geminiRes.usedGemini && geminiRes.data) {
       return {
@@ -104,6 +109,7 @@ Return strict JSON:
         normalizedTokens,
         conflicts: geminiRes.data.conflicts ?? [],
         semanticSummary: geminiRes.data.semanticSummary ?? input.description.slice(0, 160),
+        retries: geminiRetries,
       };
     }
   }
@@ -136,5 +142,7 @@ Return strict JSON:
     normalizedTokens,
     conflicts,
     semanticSummary: `Extracted ${normalizedTokens.length} semantic tokens${detectedBrand ? `, brand "${detectedBrand}"` : ""}${detectedColor ? `, color "${detectedColor}"` : ""}.`,
+    retries: geminiRetries,
+    error: geminiError,
   };
 }

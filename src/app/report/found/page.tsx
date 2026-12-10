@@ -3,8 +3,9 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ImagePlus, Lock, PlusCircle, Trash2 } from "lucide-react";
+import { ArrowRight, Lock, PlusCircle } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
+import { ImageUploadField } from "@/components/ImageUploadField";
 import { CAMPUS_ZONES, ITEM_CATEGORIES } from "@/lib/constants";
 import { uploadReportImage } from "@/lib/firebase/storage-upload";
 import type { ItemCategory, PrivateVerificationDetail } from "@/types";
@@ -27,35 +28,12 @@ export default function ReportFoundPage() {
   const [privateDetails, setPrivateDetails] = useState<PrivateVerificationDetail[]>([
     { questionHint: "Describe a non-public detail or item inside/on it", expectedAnswer: "" },
   ]);
+  const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    if (files.length + imageUrls.length > 4) {
-      toast("Maximum 4 images allowed", "error");
-      return;
-    }
-    for (const file of files) {
-      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-        toast(`${file.name}: Unsupported format. Use JPEG, PNG, or WebP.`, "error");
-        continue;
-      }
-      if (file.size > 3.5 * 1024 * 1024) {
-        toast(`${file.name}: Exceeds 3.5 MB limit.`, "error");
-        continue;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") {
-          setImageUrls((prev) => [...prev, reader.result as string]);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     if (!user) {
       toast("Please sign in first (or use Demo Login).", "error");
       router.push("/auth");
@@ -100,7 +78,9 @@ export default function ReportFoundPage() {
       );
       router.push("/investigations");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Failed to submit found report", "error");
+      const msg = err instanceof Error ? err.message : "Failed to submit found report";
+      setFormError(msg);
+      toast(msg, "error");
     } finally {
       setSubmitting(false);
     }
@@ -126,6 +106,15 @@ export default function ReportFoundPage() {
       </div>
 
       <form onSubmit={handleSubmit} className="rounded-2xl border border-white/10 bg-[#0F1117] p-6 sm:p-8 space-y-5">
+        {formError && (
+          <div
+            id="found-form-error"
+            role="alert"
+            className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200"
+          >
+            {formError}
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="itemName" className="block text-xs font-medium text-zinc-300 mb-1.5">
@@ -313,34 +302,15 @@ export default function ReportFoundPage() {
         </div>
 
         {/* Image Upload */}
-        <div>
-          <label className="block text-xs font-medium text-zinc-300 mb-2">
-            Upload Found Item Photographs (up to 4, JPEG/PNG/WebP)
-          </label>
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-white/15 bg-zinc-950/60 p-5 hover:border-emerald-500/50 transition">
-            <ImagePlus className="h-6 w-6 text-zinc-400 mb-1.5" />
-            <span className="text-xs text-zinc-300">Click to attach photos</span>
-            <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={handleFileUpload} className="sr-only" />
-          </label>
-
-          {imageUrls.length > 0 && (
-            <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {imageUrls.map((url, idx) => (
-                <div key={idx} className="relative rounded-xl overflow-hidden border border-white/10 bg-zinc-900">
-                  <img src={url} alt={`Found item preview ${idx + 1}`} className="h-24 w-full object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => setImageUrls((prev) => prev.filter((_, i) => i !== idx))}
-                    aria-label={`Remove image ${idx + 1}`}
-                    className="absolute right-1.5 top-1.5 rounded-md bg-black/70 p-1 text-zinc-200 hover:text-rose-400"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <ImageUploadField
+          label="Upload Found Item Photographs (up to 4, JPEG/PNG/WebP)"
+          helperText="Click to attach photos"
+          imageUrls={imageUrls}
+          onChange={setImageUrls}
+          onError={(msg) => toast(msg, "error")}
+          accentClass="hover:border-emerald-500/50"
+          altPrefix="Found item"
+        />
 
         <button
           type="submit"

@@ -112,4 +112,35 @@ describe("Multi-Agent Orchestrator End-to-End Integration", () => {
     expect(evaluated.aiRecommendation).toBe("REJECT_RECOMMENDED");
     expect(evaluated.inconsistentFlags.length).toBeGreaterThan(0);
   });
+
+  it("rejects invalid admin state transitions and flags duplicate lost reports", async () => {
+    const db = readDatabase();
+    const inv = db.investigations.find((i) => i.id === "inv-401")!;
+    inv.status = "CLOSED";
+    writeDatabase(db);
+
+    expect(() =>
+      orchestrateAdminReview({
+        sessionId: "ver-501",
+        adminId: DEMO_ACCOUNTS.admin.id,
+        decision: "MARK_RECOVERED",
+      })
+    ).toThrow(/Invalid status transition/i);
+
+    const dupDb = readDatabase();
+    const existingLost = dupDb.lostReports[0];
+    const now = new Date().toISOString();
+    const dupLost: LostReport = {
+      ...existingLost,
+      id: "lost-dup-test",
+      status: "SUBMITTED",
+      createdAt: now,
+      updatedAt: now,
+    };
+    dupDb.lostReports.unshift(dupLost);
+    writeDatabase(dupDb);
+
+    const orch = await orchestrateReportSubmission("lost", dupLost.id);
+    expect(orch.investigation.fraudFlags.some((f) => f.toLowerCase().includes("duplicate"))).toBe(true);
+  });
 });

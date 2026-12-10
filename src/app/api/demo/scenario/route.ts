@@ -1,11 +1,29 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { orchestrateReportSubmission } from "@/lib/agents/orchestrator";
+import { getGoogleServicesStatus } from "@/lib/config";
 import { DEMO_ACCOUNTS } from "@/lib/constants";
+import { checkRateLimit } from "@/lib/security";
 import { readDatabase, writeDatabase } from "@/lib/store";
 import type { FoundReport, LostReport } from "@/types";
 
-export async function POST() {
+export async function POST(req: Request) {
+  if (!getGoogleServicesStatus().demoMode) {
+    return NextResponse.json(
+      { error: "Demo scenario endpoint is disabled outside Demo Mode." },
+      { status: 403 }
+    );
+  }
+
+  const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const rl = checkRateLimit(`demo-scenario:${clientIp}`, 10, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded for demo scenario. Please wait a minute." },
+      { status: 429 }
+    );
+  }
+
   const db = readDatabase();
   const now = new Date();
   const dateStr = now.toISOString().slice(0, 10);

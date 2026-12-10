@@ -50,6 +50,8 @@ export interface VerificationEvaluationResult {
   suspiciousClaim: boolean;
   aiRecommendation: "APPROVE_RECOMMENDED" | "MANUAL_REVIEW" | "REJECT_RECOMMENDED";
   aiEvaluationNotes: string;
+  retries?: number;
+  error?: string;
 }
 
 export async function evaluateVerificationResponses(
@@ -58,6 +60,9 @@ export async function evaluateVerificationResponses(
   questions: VerificationQuestion[],
   answers: VerificationAnswer[]
 ): Promise<VerificationEvaluationResult> {
+  let geminiRetries: number | undefined;
+  let geminiError: string | undefined;
+
   // Check Gemini first if configured
   if (isGeminiAvailable()) {
     const qaPairs = questions.map((q, idx) => ({
@@ -80,10 +85,13 @@ Return strict JSON:
 }`;
 
     const geminiRes = await callGeminiJson<Omit<VerificationEvaluationResult, "mode">>(prompt);
+    geminiRetries = geminiRes.retries;
+    geminiError = geminiRes.error;
     if (geminiRes.usedGemini && geminiRes.data) {
       return {
         ...geminiRes.data,
         mode: "gemini",
+        retries: geminiRetries,
       };
     }
   }
@@ -152,5 +160,7 @@ Return strict JSON:
     suspiciousClaim,
     aiRecommendation,
     aiEvaluationNotes,
+    retries: geminiRetries,
+    error: geminiError,
   };
 }

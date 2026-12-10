@@ -1,11 +1,18 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { hashPasswordAsync, SESSION_COOKIE_NAME, signSessionToken } from "@/lib/security";
+import { createSessionResponse, getClientIp } from "@/lib/api-auth";
+import { checkRateLimit, hashPasswordAsync } from "@/lib/security";
 import { readDatabase, writeDatabase } from "@/lib/store";
 import { signupSchema } from "@/lib/validation";
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const ipRl = checkRateLimit(`signup-ip:${ip}`, 10, 60_000);
+    if (!ipRl.allowed) {
+      return NextResponse.json({ error: "Too many signup attempts. Try again shortly." }, { status: 429 });
+    }
+
     const body = await req.json();
     const parsed = signupSchema.safeParse(body);
     if (!parsed.success) {
@@ -34,27 +41,7 @@ export async function POST(req: Request) {
     db.users.push(newUser);
     writeDatabase(db);
 
-    const token = signSessionToken(newUser);
-    const res = NextResponse.json(
-      {
-        user: {
-          id: newUser.id,
-          email: newUser.email,
-          name: newUser.name,
-          role: newUser.role,
-          department: newUser.department,
-          studentId: newUser.studentId,
-        },
-      },
-      { status: 201 }
-    );
-    res.cookies.set(SESSION_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 7 * 24 * 60 * 60,
-    });
-    return res;
+    return createSessionResponse(newUser, 201, req);
   } catch {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }

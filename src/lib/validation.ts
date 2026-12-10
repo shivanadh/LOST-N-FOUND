@@ -80,13 +80,23 @@ export const signupSchema = z.object({
   studentId: z.string().trim().max(40).optional(),
 });
 
+const TRUSTED_IMAGE_URL_PREFIXES = [
+  "/demo-items/",
+  "https://firebasestorage.googleapis.com/",
+  "https://storage.googleapis.com/",
+  "https://res.cloudinary.com/",
+];
+
 export function validateImageUploadDataUrl(dataUrl: string): { valid: boolean; error?: string } {
-  if (dataUrl.startsWith("/demo-items/") || dataUrl.startsWith("https://")) {
+  if (TRUSTED_IMAGE_URL_PREFIXES.some((prefix) => dataUrl.startsWith(prefix))) {
     return { valid: true };
   }
   const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
   if (!match) {
-    return { valid: false, error: "Unsupported image format. Use JPEG, PNG, or WebP." };
+    return {
+      valid: false,
+      error: "Unsupported image format or untrusted URL. Use JPEG, PNG, WebP, or trusted storage.",
+    };
   }
   const base64Length = match[2].length;
   const approxBytes = (base64Length * 3) / 4;
@@ -94,4 +104,12 @@ export function validateImageUploadDataUrl(dataUrl: string): { valid: boolean; e
     return { valid: false, error: "Image exceeds 3.5 MB size limit." };
   }
   return { valid: true };
+}
+
+export function validateImageList(urls: string[]): string | null {
+  for (const img of urls) {
+    const check = validateImageUploadDataUrl(img);
+    if (!check.valid) return check.error ?? "Invalid image upload";
+  }
+  return null;
 }

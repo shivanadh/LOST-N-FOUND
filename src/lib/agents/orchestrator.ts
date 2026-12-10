@@ -61,8 +61,10 @@ export async function orchestrateReportSubmission(
     status: "COMPLETED",
     summary: imageAnalysis.summary,
     durationMs: Math.max(12, Date.now() - t1),
+    retries: imageAnalysis.retries,
+    error: imageAnalysis.error,
     timestamp: nowIso(),
-    structuredOutput: imageAnalysis as unknown as Record<string, unknown>,
+    structuredOutput: imageAnalysis,
   });
 
   // 2. Agent 2: Description Analysis Agent
@@ -82,8 +84,10 @@ export async function orchestrateReportSubmission(
     status: "COMPLETED",
     summary: descriptionAnalysis.semanticSummary,
     durationMs: Math.max(10, Date.now() - t2),
+    retries: descriptionAnalysis.retries,
+    error: descriptionAnalysis.error,
     timestamp: nowIso(),
-    structuredOutput: descriptionAnalysis as unknown as Record<string, unknown>,
+    structuredOutput: descriptionAnalysis,
   });
 
   // Fraud / Duplicate Detection check
@@ -334,6 +338,8 @@ export async function orchestrateVerificationSubmission(
       status: "COMPLETED",
       summary: `Evaluated claimant answers: ${evalRes.evaluationScore}% alignment (${evalRes.aiRecommendation}).`,
       durationMs: Math.max(15, Date.now() - tStart),
+      retries: evalRes.retries,
+      error: evalRes.error,
       timestamp: nowIso(),
     });
     investigation.updatedAt = nowIso();
@@ -393,13 +399,16 @@ export function orchestrateAdminReview(params: {
   let recoveryRecord = db.recoveryRecords.find((r) => r.matchId === session.matchId);
 
   if (params.decision === "REJECT") {
+    if (investigation && !canTransitionStatus(investigation.status, "REJECTED")) {
+      throw new Error(`Invalid status transition from ${investigation.status} to REJECTED`);
+    }
     session.status = "REJECTED";
     session.reviewedBy = params.adminId;
     session.reviewNotes = params.notes ?? "Rejected by Campus Administrator.";
     session.updatedAt = nowIso();
     if (match) match.status = "REJECTED";
     lost.status = "REJECTED";
-    if (investigation && canTransitionStatus(investigation.status, "REJECTED")) {
+    if (investigation) {
       investigation.status = "REJECTED";
     }
 
@@ -413,6 +422,9 @@ export function orchestrateAdminReview(params: {
     });
     if (notif) db.notifications.unshift(notif);
   } else if (params.decision === "APPROVE" || params.decision === "SCHEDULE_RECOVERY") {
+    if (investigation && !canTransitionStatus(investigation.status, "RECOVERY_SCHEDULED")) {
+      throw new Error(`Invalid status transition from ${investigation.status} to RECOVERY_SCHEDULED`);
+    }
     session.status = "APPROVED";
     session.reviewedBy = params.adminId;
     session.reviewNotes = params.notes ?? "Ownership verified and approved for handover.";
@@ -459,6 +471,9 @@ export function orchestrateAdminReview(params: {
     });
     if (notif) db.notifications.unshift(notif);
   } else if (params.decision === "MARK_RECOVERED") {
+    if (investigation && !canTransitionStatus(investigation.status, "RECOVERED")) {
+      throw new Error(`Invalid status transition from ${investigation.status} to RECOVERED`);
+    }
     session.status = "APPROVED";
     session.reviewedBy = params.adminId;
     session.updatedAt = nowIso();

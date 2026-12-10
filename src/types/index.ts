@@ -64,6 +64,8 @@ export interface ImageIntelligenceOutput {
   qualityIssues: string[];
   summary: string;
   confidence: number;
+  retries?: number;
+  error?: string;
 }
 
 export interface DescriptionAnalysisOutput {
@@ -79,7 +81,11 @@ export interface DescriptionAnalysisOutput {
   normalizedTokens: string[];
   conflicts: string[];
   semanticSummary: string;
+  retries?: number;
+  error?: string;
 }
+
+export type AgentStructuredOutput = ImageIntelligenceOutput | DescriptionAnalysisOutput;
 
 export interface LocationTimeOutput {
   mode: AgentExecutionMode;
@@ -190,7 +196,7 @@ export interface AgentTimelineEvent {
   retries?: number;
   error?: string;
   timestamp: string;
-  structuredOutput?: Record<string, unknown>;
+  structuredOutput?: AgentStructuredOutput;
 }
 
 export interface Investigation {

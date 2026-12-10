@@ -255,7 +255,7 @@ export default function UserDashboardPage() {
               </Link>
             </div>
             {notifications.length === 0 ? (
-              <p className="text-xs text-zinc-500">No notifications yet.</p>
+              <p className="text-xs text-zinc-400">No notifications yet.</p>
             ) : (
               <div className="space-y-2.5">
                 {notifications.slice(0, 4).map((n) => (

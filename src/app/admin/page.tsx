@@ -5,16 +5,15 @@ import Link from "next/link";
 import {
   Activity,
   BarChart3,
-  CheckCircle2,
-  Cloud,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Users,
-  XCircle,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
-import { Badge, StatusBadge } from "@/components/ui/Badge";
+import { GoogleServicesPanel } from "@/components/admin/GoogleServicesPanel";
+import { VerificationQueuePanel } from "@/components/admin/VerificationQueuePanel";
+import { StatusBadge } from "@/components/ui/Badge";
 import type {
   AuditLog,
   FoundReport,
@@ -213,99 +212,13 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Verification Review Queue */}
-      <div className="rounded-2xl border border-white/10 bg-[#0F1117] p-5 space-y-4">
-        <h2 className="text-base font-semibold text-white">Verification &amp; Recovery Review Queue</h2>
-
-        {data.verificationSessions.length === 0 ? (
-          <p className="text-xs text-zinc-500">No verification sessions in queue.</p>
-        ) : (
-          <div className="space-y-3">
-            {data.verificationSessions.map((sess) => {
-              const lost = data.lostReports.find((r) => r.id === sess.lostReportId);
-              const found = data.foundReports.find((r) => r.id === sess.foundReportId);
-              return (
-                <div
-                  key={sess.id}
-                  className="rounded-xl border border-white/10 bg-zinc-950/70 p-4 space-y-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-zinc-400">{sess.id}</span>
-                      <span className="text-sm font-semibold text-white">{lost?.itemName ?? "Item"}</span>
-                      {sess.suspiciousClaim && <Badge variant="rose">SUSPICIOUS CLAIM</Badge>}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {sess.evaluationScore !== undefined && (
-                        <Badge variant={sess.evaluationScore >= 75 ? "emerald" : "amber"}>
-                          AI Alignment: {sess.evaluationScore}%
-                        </Badge>
-                      )}
-                      <StatusBadge status={sess.status} />
-                    </div>
-                  </div>
-
-                  {sess.aiEvaluationNotes && (
-                    <p className="text-xs text-zinc-300">{sess.aiEvaluationNotes}</p>
-                  )}
-
-                  {/* Admin-only side-by-side private evidence vs claimant answer */}
-                  {found && (
-                    <div className="grid gap-2 sm:grid-cols-2 rounded-lg border border-white/10 bg-black/30 p-3 text-xs">
-                      <div>
-                        <p className="font-semibold text-violet-300 mb-1">Locked Private Evidence (Admin View):</p>
-                        {found.privateVerificationDetails.map((p, idx) => (
-                          <p key={idx} className="text-zinc-400">
-                            • {p.questionHint}: <span className="text-zinc-200 font-medium">{p.expectedAnswer}</span>
-                          </p>
-                        ))}
-                      </div>
-                      <div>
-                        <p className="font-semibold text-orange-300 mb-1">Claimant Responses:</p>
-                        {sess.answers.length === 0 ? (
-                          <p className="text-zinc-500">Awaiting claimant submission...</p>
-                        ) : (
-                          sess.answers.map((a) => (
-                            <p key={a.questionId} className="text-zinc-300">
-                              • {a.answer}
-                            </p>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={busyId === sess.id || sess.status === "APPROVED"}
-                      onClick={() => handleDecision(sess.id, "APPROVE")}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Approve &amp; Schedule Handover
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === sess.id}
-                      onClick={() => handleDecision(sess.id, "MARK_RECOVERED")}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50"
-                    >
-                      Mark Recovered
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === sess.id || sess.status === "REJECTED"}
-                      onClick={() => handleDecision(sess.id, "REJECT")}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/25 disabled:opacity-50"
-                    >
-                      <XCircle className="h-3.5 w-3.5" /> Reject Claim
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      <VerificationQueuePanel
+        sessions={data.verificationSessions}
+        lostReports={data.lostReports}
+        foundReports={data.foundReports}
+        busyId={busyId}
+        onDecision={handleDecision}
+      />
 
       {/* Analytics + Google Services Panel */}
       <div className="grid gap-6 lg:grid-cols-12">
@@ -334,34 +247,7 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Google Services Integration Panel */}
-        <div className="lg:col-span-6 rounded-2xl border border-white/10 bg-[#0F1117] p-5 space-y-4">
-          <h2 className="text-base font-semibold text-white flex items-center gap-2">
-            <Cloud className="h-4 w-4 text-amber-400" />
-            Google Ecosystem Integration Status
-          </h2>
-          <div className="grid gap-2.5 sm:grid-cols-2 text-xs">
-            {[
-              { name: "Gemini Multimodal API", active: data.services.geminiConfigured, fallback: "Deterministic Fallback" },
-              { name: "Firebase Authentication", active: data.services.firebaseConfigured, fallback: "Signed Cookie Demo Auth" },
-              { name: "Cloud Firestore", active: data.services.firestoreConfigured, fallback: "Local Persistent Store" },
-              { name: "Firebase Storage", active: data.services.storageConfigured, fallback: "Validated DataURL Store" },
-              { name: "Firebase Cloud Messaging", active: data.services.fcmConfigured, fallback: "In-App Notification Center" },
-              { name: "Google Maps API", active: data.services.mapsConfigured, fallback: "Interactive Campus Zone SVG" },
-            ].map((svc) => (
-              <div key={svc.name} className="rounded-xl border border-white/10 bg-zinc-950/70 p-3 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-zinc-200">{svc.name}</span>
-                  <Badge variant={svc.active ? "emerald" : "amber"}>
-                    {svc.active ? "Connected" : "Fallback"}
-                  </Badge>
-                </div>
-                <p className="text-[11px] text-zinc-500">
-                  {svc.active ? "Live Google Cloud integration active" : `Running: ${svc.fallback}`}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
+        <GoogleServicesPanel services={data.services} />
       </div>
 
       {/* Users & Audit Logs */}
@@ -375,7 +261,7 @@ export default function AdminDashboardPage() {
               <div key={u.id} className="flex items-center justify-between rounded-xl border border-white/10 bg-zinc-950/60 p-3">
                 <div>
                   <p className="font-semibold text-white">
-                    {u.name} <span className="text-zinc-500">({u.role})</span>
+                    {u.name} <span className="text-zinc-400">({u.role})</span>
                   </p>
                   <p className="text-zinc-400">{u.email}</p>
                 </div>
@@ -397,10 +283,15 @@ export default function AdminDashboardPage() {
           <h2 className="text-base font-semibold text-white flex items-center gap-2">
             <Activity className="h-4 w-4 text-violet-400" /> Immutable Audit Log
           </h2>
-          <div className="max-h-60 overflow-y-auto space-y-2 text-xs">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Immutable Audit Log"
+            className="max-h-60 overflow-y-auto space-y-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-lg"
+          >
             {data.auditLogs.map((log) => (
               <div key={log.id} className="rounded-lg border border-white/5 bg-zinc-950/60 p-2.5">
-                <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                <div className="flex items-center justify-between text-[11px] text-zinc-400">
                   <span className="font-mono text-violet-300">{log.action}</span>
                   <span>{new Date(log.createdAt).toLocaleString()}</span>
                 </div>
